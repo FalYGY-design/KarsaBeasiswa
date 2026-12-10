@@ -1,0 +1,14 @@
+.next/
+out/
+*.tsbuildinfo
+node_modules/
+.agents/
+.github/prompts/
+.env*
+!.env.example
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+firebase-debug.log
+firestore-debug.log
+.firebase/

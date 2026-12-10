@@ -1,0 +1,444 @@
+// Keep the approved policy version synchronized with src/lib/privacy-policy.ts.
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function verifiedAccount() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function hasRole(role) {
+      return verifiedAccount()
+        && exists(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.role == role;
+    }
+
+    function isSuperAdmin() {
+      return hasRole('super_admin');
+    }
+
+    function isScholarshipEditor() {
+      return hasRole('scholarship_editor') || isSuperAdmin();
+    }
+
+    function activePrivacyPolicyVersion() {
+      return '2026-12-v1';
+    }
+
+    function policyIsApproved(version) {
+      return activePrivacyPolicyVersion() != 'PENDING_APPROVAL'
+        && version == activePrivacyPolicyVersion();
+    }
+
+    function publishedScholarship(scholarshipId) {
+      return exists(
+          /databases/$(database)/documents/scholarships/$(scholarshipId)
+        )
+        && get(
+          /databases/$(database)/documents/scholarships/$(scholarshipId)
+        ).data.publicationState == 'published';
+    }
+
+    function validCheckedRequirements(scholarshipId, checkedIds) {
+      return publishedScholarship(scholarshipId)
+        && checkedIds is list
+        && get(
+          /databases/$(database)/documents/scholarships/$(scholarshipId)
+        ).data.requirementIds is list
+        && checkedIds.hasOnly(
+          get(
+            /databases/$(database)/documents/scholarships/$(scholarshipId)
+          ).data.requirementIds
+        );
+    }
+
+    function validScholarshipData(data) {
+      return data is map
+        && data.keys().hasOnly([
+          'title',
+          'organizerName',
+          'logoUrl',
+          'description',
+          'benefit',
+          'requirements',
+          'requirementIds',
+          'category',
+          'educationLevels',
+          'registrationStartDate',
+          'deadlineDate',
+          'officialSourceUrl',
+          'applicationUrl',
+          'sourceUpdatedAt',
+          'publicationState',
+          'createdAt',
+          'updatedAt',
+          'createdByUid',
+          'updatedByUid',
+          'lastApprovedSubmissionId'
+        ])
+        && data.keys().hasAll([
+          'title',
+          'organizerName',
+          'description',
+          'benefit',
+          'requirements',
+          'requirementIds',
+          'category',
+          'educationLevels',
+          'deadlineDate',
+          'officialSourceUrl',
+          'applicationUrl',
+          'sourceUpdatedAt',
+          'publicationState',
+          'createdAt',
+          'updatedAt',
+          'createdByUid',
+          'updatedByUid'
+        ])
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.organizerName is string
+        && data.organizerName.size() > 0
+        && data.organizerName.size() <= 200
+        && data.description is string
+        && data.description.size() > 0
+        && data.description.size() <= 10000
+        && (data.benefit is string || data.benefit is list || data.benefit is map)
+        && data.requirements is list
+        && data.requirements.size() <= 100
+        && data.requirementIds is list
+        && data.requirementIds.size() <= 100
+        && data.category is string
+        && data.category.size() > 0
+        && data.educationLevels is list
+        && data.educationLevels.size() > 0
+        && data.deadlineDate is string
+        && data.deadlineDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.officialSourceUrl is string
+        && data.officialSourceUrl.matches('^https://.+')
+        && data.applicationUrl is string
+        && data.applicationUrl.matches('^https://.+')
+        && data.sourceUpdatedAt is string
+        && data.sourceUpdatedAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.publicationState in ['published', 'withdrawn']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.createdByUid is string
+        && data.updatedByUid is string
+        && (!('logoUrl' in data)
+          || data.logoUrl == null
+          || (data.logoUrl is string && data.logoUrl.matches('^https://.+')))
+        && (!('registrationStartDate' in data)
+          || data.registrationStartDate == null
+          || (data.registrationStartDate is string
+            && data.registrationStartDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('lastApprovedSubmissionId' in data)
+          || data.lastApprovedSubmissionId is string);
+    }
+
+    function approvedSubmissionMatches(scholarshipId) {
+      let submissionId = request.resource.data.lastApprovedSubmissionId;
+      let submissionPath = /databases/$(database)/documents/scholarshipSubmissions/$(submissionId);
+      return submissionId is string
+        && existsAfter(submissionPath)
+        && getAfter(submissionPath).data.status == 'approved'
+        && getAfter(submissionPath).data.targetScholarshipId == scholarshipId
+        && getAfter(submissionPath).data.proposedData is map
+        && request.resource.data.diff(
+          getAfter(submissionPath).data.proposedData
+        ).affectedKeys().hasOnly(['lastApprovedSubmissionId']);
+    }
+
+    function validSubmissionProposal(data, submissionType, scholarshipId) {
+      return isScholarshipEditor()
+        && validScholarshipData(data)
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt == request.time
+        && (
+          (submissionType == 'create'
+            && data.publicationState == 'published'
+            && data.createdByUid == request.auth.uid
+            && data.createdAt == request.time
+            && !exists(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            ))
+          || (submissionType == 'update'
+            && data.publicationState == 'published'
+            && exists(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            )
+            && get(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            ).data.publicationState == 'published'
+            && data.createdAt == get(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            ).data.createdAt
+            && data.createdByUid == get(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            ).data.createdByUid)
+          || (submissionType == 'delete'
+            && data.publicationState == 'withdrawn'
+            && exists(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            )
+            && get(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            ).data.publicationState == 'published'
+            && data.createdAt == get(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            ).data.createdAt
+            && data.createdByUid == get(
+              /databases/$(database)/documents/scholarships/$(scholarshipId)
+            ).data.createdByUid)
+        );
+    }
+
+    match /scholarships/{scholarshipId} {
+      allow get, list: if (verifiedAccount()
+          && resource.data.publicationState == 'published')
+        || isScholarshipEditor();
+      allow create, update: if isSuperAdmin()
+        && validScholarshipData(request.resource.data)
+        && approvedSubmissionMatches(scholarshipId);
+    }
+
+    match /users/{uid} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.auth.token.email == request.resource.data.email
+        && request.resource.data.keys().hasOnly([
+          'email',
+          'displayName',
+          'role',
+          'privacyPolicyVersion',
+          'privacyPolicyAcceptedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'email',
+          'displayName',
+          'role',
+          'privacyPolicyVersion',
+          'privacyPolicyAcceptedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.role == 'student'
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.privacyPolicyVersion is string
+        && policyIsApproved(request.resource.data.privacyPolicyVersion)
+        && request.resource.data.privacyPolicyAcceptedAt == request.time
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow get: if (verifiedAccount() && request.auth.uid == uid)
+        || isSuperAdmin();
+      allow list: if isSuperAdmin();
+
+      allow update: if verifiedAccount()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isSuperAdmin()
+        && request.auth.uid != uid
+        && resource.data.role != 'super_admin'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['role', 'updatedAt'])
+        && request.resource.data.role in ['student', 'scholarship_editor']
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if verifiedAccount() && request.auth.uid == uid;
+
+      match /favorites/{scholarshipId} {
+        allow get, list, delete: if verifiedAccount()
+          && request.auth.uid == uid;
+        allow create: if verifiedAccount()
+          && request.auth.uid == uid
+          && publishedScholarship(scholarshipId)
+          && request.resource.data.keys().hasOnly([
+            'scholarshipId',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'scholarshipId',
+            'createdAt'
+          ])
+          && request.resource.data.scholarshipId == scholarshipId
+          && request.resource.data.createdAt == request.time;
+      }
+
+      match /checklists/{scholarshipId} {
+        allow get, list, delete: if verifiedAccount()
+          && request.auth.uid == uid;
+        allow create, update: if verifiedAccount()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly([
+            'scholarshipId',
+            'checkedRequirementIds',
+            'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'scholarshipId',
+            'checkedRequirementIds',
+            'updatedAt'
+          ])
+          && request.resource.data.scholarshipId == scholarshipId
+          && request.resource.data.updatedAt == request.time
+          && validCheckedRequirements(
+            scholarshipId,
+            request.resource.data.checkedRequirementIds
+          );
+      }
+    }
+
+    match /scholarshipSubmissions/{submissionId} {
+      allow get, list: if isSuperAdmin()
+        || (isScholarshipEditor()
+          && resource.data.submittedByUid == request.auth.uid);
+
+      allow create: if isScholarshipEditor()
+        && request.resource.data.keys().hasOnly([
+          'type',
+          'targetScholarshipId',
+          'proposedData',
+          'status',
+          'submittedByUid',
+          'submittedAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'type',
+          'targetScholarshipId',
+          'proposedData',
+          'status',
+          'submittedByUid',
+          'submittedAt',
+          'updatedAt'
+        ])
+        && request.resource.data.type in ['create', 'update', 'delete']
+        && request.resource.data.targetScholarshipId is string
+        && request.resource.data.status == 'pending_review'
+        && request.resource.data.submittedByUid == request.auth.uid
+        && request.resource.data.submittedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && validSubmissionProposal(
+          request.resource.data.proposedData,
+          request.resource.data.type,
+          request.resource.data.targetScholarshipId
+        );
+
+      allow update: if (
+          isScholarshipEditor()
+          && resource.data.submittedByUid == request.auth.uid
+          && resource.data.status == 'changes_requested'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['proposedData', 'status', 'updatedAt'])
+          && request.resource.data.type == resource.data.type
+          && request.resource.data.targetScholarshipId
+            == resource.data.targetScholarshipId
+          && request.resource.data.submittedByUid == request.auth.uid
+          && request.resource.data.submittedAt == resource.data.submittedAt
+          && request.resource.data.status == 'pending_review'
+          && request.resource.data.updatedAt == request.time
+          && validSubmissionProposal(
+            request.resource.data.proposedData,
+            request.resource.data.type,
+            request.resource.data.targetScholarshipId
+          ))
+        || (isSuperAdmin()
+          && resource.data.status == 'pending_review'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'status',
+              'lastReviewedByUid',
+              'lastReviewedAt',
+              'lastReviewNote',
+              'updatedAt'
+            ])
+          && request.resource.data.status in ['approved', 'changes_requested']
+          && request.resource.data.lastReviewedByUid == request.auth.uid
+          && request.resource.data.lastReviewedAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && (request.resource.data.status != 'changes_requested'
+            || (request.resource.data.lastReviewNote is string
+              && request.resource.data.lastReviewNote.size() > 0
+              && request.resource.data.lastReviewNote.size() <= 2000)));
+
+      allow delete: if false;
+
+      match /reviewEvents/{eventId} {
+        allow get, list: if isSuperAdmin()
+          || (isScholarshipEditor()
+            && get(
+              /databases/$(database)/documents/scholarshipSubmissions/$(submissionId)
+            ).data.submittedByUid == request.auth.uid);
+        allow create: if request.resource.data.keys().hasOnly([
+            'action',
+            'actorUid',
+            'actorRoleAtTime',
+            'note',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'action',
+            'actorUid',
+            'actorRoleAtTime',
+            'createdAt'
+          ])
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && (
+            (isScholarshipEditor()
+              && getAfter(
+                /databases/$(database)/documents/scholarshipSubmissions/$(submissionId)
+              ).data.submittedByUid == request.auth.uid
+              && getAfter(
+                /databases/$(database)/documents/scholarshipSubmissions/$(submissionId)
+              ).data.status == 'pending_review'
+              && request.resource.data.actorRoleAtTime
+                == get(
+                  /databases/$(database)/documents/users/$(request.auth.uid)
+                ).data.role
+              && request.resource.data.action in ['submitted', 'resubmitted'])
+            || (isSuperAdmin()
+              && getAfter(
+                /databases/$(database)/documents/scholarshipSubmissions/$(submissionId)
+              ).data.lastReviewedByUid == request.auth.uid
+              && getAfter(
+                /databases/$(database)/documents/scholarshipSubmissions/$(submissionId)
+              ).data.lastReviewedAt == request.time
+              && getAfter(
+                /databases/$(database)/documents/scholarshipSubmissions/$(submissionId)
+              ).data.status in ['approved', 'changes_requested']
+              && request.resource.data.actorRoleAtTime == 'super_admin'
+              && request.resource.data.action
+                == getAfter(
+                  /databases/$(database)/documents/scholarshipSubmissions/$(submissionId)
+                ).data.status)
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
