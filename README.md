@@ -75,10 +75,10 @@ versi `2026-12-v1` telah disetujui dan Rules versi tersebut telah dipublikasikan
 Provider Email/Password aktif; Google tetap nonaktif sampai konfigurasi OAuth
 tersendiri selesai. Penghapusan akun mendukung konfirmasi ulang melalui kata
 sandi atau akun Google yang sama. Halaman profil dasar dan alur penghapusan akun telah dibuat;
-Rules lokal terbaru belum dipublikasikan ke Firebase Console dan harus disinkronkan
-sebelum alur tersebut dipakai di produksi. Area mahasiswa kini memiliki katalog,
-pencarian/filter, detail, favorit, deadline, arsip, dan checklist yang membaca
-data Firestore; belum ada data contoh atau data beasiswa resmi yang dimasukkan.
+Rules Firestore di `firestore.rules` telah diuji di emulator dan diterbitkan ke
+Firebase. Area mahasiswa kini memiliki katalog, pencarian/filter, detail,
+favorit, deadline, arsip, dan checklist yang membaca data Firestore; belum ada
+data contoh atau data beasiswa resmi yang dimasukkan.
 Dokumen beasiswa menyimpan `requirementIds` sebagai indeks turunan agar Rules
 dapat membatasi ID checklist. Admin dapat mengajukan beasiswa baru, perubahan,
 dan penarikan; perubahan/penghapusan baru berlaku setelah disetujui Admin
