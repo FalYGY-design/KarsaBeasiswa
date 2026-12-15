@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { ResetPasswordForm } from "@/features/auth/auth-forms";
 
@@ -12,9 +13,9 @@ export default function ResetPasswordPage() {
     <main className="auth-page">
       <header className="auth-topbar">
         <Brand />
-        <a className="text-link" href="/login/">
+        <Link className="text-link" href="/login/">
           Kembali ke masuk
-        </a>
+        </Link>
       </header>
       <section className="auth-card" aria-labelledby="auth-title">
         <span className="eyebrow">Pemulihan akun</span>

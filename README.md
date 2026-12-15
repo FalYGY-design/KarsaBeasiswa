@@ -22,8 +22,48 @@ dan memantau persiapannya. Implementasi mengikuti spesifikasi di
 4. Jalankan `npm run dev`.
 
 Build statis tersedia lewat `npm run build`; hasilnya berada di `out/` untuk
-Firebase Hosting. Mode produksi dijalankan melalui Firebase Hosting, bukan
-`next start`, karena aplikasi menggunakan static export.
+GitHub Pages atau Firebase Hosting. Mode produksi dijalankan melalui hosting
+statis, bukan `next start`, karena aplikasi menggunakan static export.
+
+## Deploy ke GitHub Pages
+
+Workflow `.github/workflows/deploy-pages.yml` membangun dan menerbitkan branch
+`main` ke GitHub Pages. Aktifkan **Settings → Pages → Build and deployment →
+Source: GitHub Actions**. Tambahkan repository variables berikut di **Settings
+→ Secrets and variables → Actions → Variables** berdasarkan konfigurasi Web
+App di Firebase Console:
+
+- `NEXT_PUBLIC_FIREBASE_API_KEY`
+- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+- `NEXT_PUBLIC_FIREBASE_APP_ID`
+
+Variabel tersebut adalah konfigurasi Firebase Web yang memang dikirim ke
+browser; jangan pernah menaruh service-account key atau kredensial Admin SDK di
+Pages. Workflow memakai base path `/KarsaBeasiswa` untuk URL project Pages.
+Tambahkan domain `falygy-design.github.io` ke **Firebase Authentication →
+Settings → Authorized domains** agar masuk dan tautan verifikasi bisa digunakan.
+Setelah workflow selesai, situs tersedia di
+`https://falygy-design.github.io/KarsaBeasiswa/`.
+
+Firebase tetap menjadi backend untuk Auth dan Firestore. Pastikan domain Pages
+diizinkan dan Firestore Rules yang sesuai sudah diterbitkan sebelum memakai
+fitur akun.
+
+## Mengakses area admin
+
+1. Daftarkan akun biasa di situs dan verifikasi emailnya.
+2. Di Firebase Console, buka **Authentication → Users**, salin UID akun
+   tersebut, lalu buka **Firestore Database → `users` → dokumen dengan UID itu**.
+3. Ubah field `role` dari `student` menjadi string `super_admin` untuk akun
+   Admin Utama pertama. Lakukan ini hanya dari Firebase Console sebagai pemilik
+   proyek; aplikasi sengaja tidak menyediakan promosi diri ke Admin Utama.
+4. Keluar lalu masuk kembali, kemudian buka
+   `https://falygy-design.github.io/KarsaBeasiswa/admin/beasiswa/`.
+   Admin Utama dapat memberi role `scholarship_editor` kepada akun lain dari
+   menu **Pengguna**. Admin pengelola masuk ke URL yang sama tetapi tidak dapat
+   mengakses tinjauan atau pengaturan pengguna.
 
 ## Status implementasi
 

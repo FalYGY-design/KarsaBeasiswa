@@ -68,8 +68,9 @@ function PrivacyNotice() {
 }
 
 function actionCodeSettings(path: string) {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return {
-    url: new URL(path, window.location.origin).toString(),
+    url: new URL(`${basePath}${path}`, window.location.origin).toString(),
     handleCodeInApp: true,
   };
 }

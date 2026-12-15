@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Brand } from "@/components/brand";
 
 export const metadata: Metadata = {
@@ -37,15 +38,15 @@ export default function Home() {
           <Brand />
           <nav className="header-nav" aria-label="Navigasi utama">
             <a href="#cara-kerja">Cara kerja</a>
-            <a href="/privasi">Privasi</a>
+            <Link href="/privasi">Privasi</Link>
           </nav>
           <div className="header-actions">
-            <a className="button button-quiet" href="/login">
+            <Link className="button button-quiet" href="/login">
               Masuk
-            </a>
-            <a className="button button-primary header-cta" href="/daftar">
+            </Link>
+            <Link className="button button-primary header-cta" href="/daftar">
               Buat akun <span aria-hidden="true">↗</span>
-            </a>
+            </Link>
           </div>
         </div>
       </header>
@@ -67,12 +68,12 @@ export default function Home() {
               perlu kamu siapkan sebelum mendaftar.
             </p>
             <div className="hero-actions">
-              <a className="button button-primary button-large" href="/daftar">
+              <Link className="button button-primary button-large" href="/daftar">
                 Mulai persiapan <span aria-hidden="true">→</span>
-              </a>
-              <a className="button button-secondary button-large" href="/demo/">
+              </Link>
+              <Link className="button button-secondary button-large" href="/demo/">
                 Lihat demo aplikasi
-              </a>
+              </Link>
             </div>
             <div className="hero-note">
               <span className="note-check" aria-hidden="true">
@@ -200,9 +201,9 @@ export default function Home() {
                 data akun direncanakan untuk digunakan.
               </p>
             </div>
-            <a href="/privasi" className="callout-link">
+            <Link href="/privasi" className="callout-link">
               Baca privasi <span aria-hidden="true">→</span>
-            </a>
+            </Link>
           </div>
         </section>
 
@@ -223,9 +224,9 @@ export default function Home() {
               Pelajari dulu bagaimana KarsaBeasiswa menjaga informasi dan
               privasimu sebelum membuat akun.
             </p>
-            <a className="button button-light button-large" href="/privasi">
+            <Link className="button button-light button-large" href="/privasi">
               Lihat pemberitahuan privasi <span aria-hidden="true">→</span>
-            </a>
+            </Link>
           </div>
         </section>
       </main>
@@ -235,7 +236,7 @@ export default function Home() {
           <Brand />
           <p>Katalog beasiswa dan persiapan mahasiswa.</p>
           <nav aria-label="Navigasi footer">
-            <a href="/privasi">Privasi</a>
+            <Link href="/privasi">Privasi</Link>
             <a href="#cara-kerja">Cara kerja</a>
           </nav>
           <span className="footer-copyright">

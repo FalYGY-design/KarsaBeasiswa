@@ -1,6 +1,7 @@
 "use client";
 
 import { onAuthStateChanged, reload, signOut } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -9,6 +10,7 @@ import { Brand } from "@/components/brand";
 import {
   getFirebaseAuth,
   getFirebaseErrorMessage,
+  getFirebaseFirestore,
   isFirebaseConfigured,
 } from "@/lib/firebase/client";
 
@@ -22,6 +24,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
       : "Konfigurasi Firebase belum tersedia. Area mahasiswa belum dapat dibuka.",
   );
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [hasAdminAccess, setHasAdminAccess] = useState(false);
   const navigation: {
     href: string;
     label: string;
@@ -36,6 +39,9 @@ export function StudentShell({ children }: { children: ReactNode }) {
     { href: "/deadline/", label: "Tenggat" },
     { href: "/arsip/", label: "Arsip" },
     { href: "/profil/", label: "Profil" },
+    ...(hasAdminAccess
+      ? [{ href: "/admin/beasiswa/", label: "Kelola beasiswa" }]
+      : []),
   ];
   const currentPath = pathname.replace(/\/$/, "") || "/";
 
@@ -60,6 +66,13 @@ export function StudentShell({ children }: { children: ReactNode }) {
         if (tokenResult.claims.email_verified !== true) {
           await freshUser.getIdToken(true);
         }
+        const profile = await getDoc(
+          doc(getFirebaseFirestore(), "users", freshUser.uid),
+        );
+        const role = profile.data()?.role;
+        setHasAdminAccess(
+          role === "scholarship_editor" || role === "super_admin",
+        );
         setIsChecking(false);
       } catch (authError) {
         setError(getFirebaseErrorMessage(authError));
