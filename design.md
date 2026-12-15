@@ -122,6 +122,7 @@ These are implementation decisions for KarsaBeasiswa, not measurements from the 
 | Brand color | Keep KarsaBeasiswa blue `#2b4c9b`; do not replace the product palette with the reference's cyan `#00aaff`. |
 | Display type | Use an italic system serif for the landing headline. Do not reuse the reference's detected `TRJN DaVinci` font. Keep Inter for readable interface text. |
 | Signature motif | Recast the reference's blue checker fragments in KarsaBeasiswa blue, framing a real scholarship preview. Use CSS only; no external image asset is needed. |
+| Closing section | Keep the checker as a small echo of the brand motif so the account action, not the pattern, stays primary. |
 | Product content | Use the existing, clearly labelled simulated scholarship data. Keep the disclaimer visible and link to the working demo catalog. |
 | Structure | Keep KarsaBeasiswa navigation, account flows, privacy page, and actual product features. Do not copy the portfolio navigation, content, logo, or layout. |
 | Interaction | Keep motion to hover, active, and keyboard focus states. No scroll-linked effects or continuous animation. |

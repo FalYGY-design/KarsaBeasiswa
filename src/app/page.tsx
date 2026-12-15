@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { DEMO_SCHOLARSHIPS } from "@/features/scholarships/demo-data";
-import { formatBenefit } from "@/features/scholarships/types";
+import {
+  formatBenefit,
+  formatScholarshipDate,
+} from "@/features/scholarships/types";
 import styles from "./home.module.css";
 
 export const metadata: Metadata = {
@@ -122,7 +125,28 @@ export default function Home() {
                   <span>Data simulasi</span>
                   <span>{demoScholarship.educationLevels.join(", ")}</span>
                 </div>
-                <p className={styles.previewTitle}>{demoScholarship.title}</p>
+                <p className={styles.previewOrganizer}>
+                  {demoScholarship.organizerName}
+                </p>
+                <h2 className={styles.previewTitle}>{demoScholarship.title}</h2>
+                <div className={styles.previewDetails}>
+                  <div className={styles.previewDeadline}>
+                    <span>Batas waktu</span>
+                    <strong>
+                      {formatScholarshipDate(demoScholarship.deadlineDate)}
+                    </strong>
+                  </div>
+                  <div className={styles.previewBenefits}>
+                    <p className={styles.previewLabel}>Manfaat</p>
+                    <ul>
+                      {formatBenefit(demoScholarship.benefit)
+                        .slice(0, 2)
+                        .map((benefit) => (
+                          <li key={benefit}>{benefit}</li>
+                        ))}
+                    </ul>
+                  </div>
+                </div>
               </aside>
             </div>
           </div>
