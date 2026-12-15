@@ -41,7 +41,8 @@ App di Firebase Console:
 
 Variabel tersebut adalah konfigurasi Firebase Web yang memang dikirim ke
 browser; jangan pernah menaruh service-account key atau kredensial Admin SDK di
-Pages. Workflow memakai base path `/KarsaBeasiswa` untuk URL project Pages.
+Pages. Workflow menerima konfigurasi tersebut sebagai Actions variables atau
+secrets. Workflow memakai base path `/KarsaBeasiswa` untuk URL project Pages.
 Tambahkan domain `falygy-design.github.io` ke **Firebase Authentication →
 Settings → Authorized domains** agar masuk dan tautan verifikasi bisa digunakan.
 Setelah workflow selesai, situs tersedia di
