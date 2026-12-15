@@ -82,8 +82,13 @@ data Firestore; belum ada data contoh atau data beasiswa resmi yang dimasukkan.
 Dokumen beasiswa menyimpan `requirementIds` sebagai indeks turunan agar Rules
 dapat membatasi ID checklist. Admin dapat mengajukan beasiswa baru, perubahan,
 dan penarikan; perubahan/penghapusan baru berlaku setelah disetujui Admin
-Utama. Hosting site sudah tersedia tetapi aplikasi belum di-deploy. Halaman
-publik tidak menampilkan katalog atau data beasiswa contoh.
+Utama. GitHub Pages menerbitkan aplikasi dari branch `main` di
+`https://falygy-design.github.io/KarsaBeasiswa/`. Halaman publik tidak
+menampilkan katalog atau data beasiswa contoh.
+
+URL sumber resmi, tautan pendaftaran, dan logo boleh dikosongkan saat mengajukan
+beasiswa. Jika tautan sumber atau pendaftaran diisi, aplikasi hanya menerima
+URL HTTPS; detail beasiswa akan memberi tahu mahasiswa jika tautan belum tersedia.
 
 ## Pemeriksaan Firestore Rules
 

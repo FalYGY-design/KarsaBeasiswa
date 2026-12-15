@@ -415,8 +415,6 @@ test("editor submission is reviewed atomically before a scholarship is published
     category: "Pendidikan",
     educationLevels: ["S1"],
     deadlineDate: "2027-01-31",
-    officialSourceUrl: "https://example.org/sumber",
-    applicationUrl: "https://example.org/daftar",
     sourceUpdatedAt: "2026-12-09",
     publicationState: "published",
     createdAt: serverTimestamp(),
@@ -444,6 +442,25 @@ test("editor submission is reviewed atomically before a scholarship is published
     },
   );
   await assertSucceeds(submissionBatch.commit());
+
+  const invalidUrlRef = doc(collection(editorDb, "scholarshipSubmissions"));
+  const invalidUrlBatch = writeBatch(editorDb);
+  invalidUrlBatch.set(invalidUrlRef, {
+    type: "create",
+    targetScholarshipId: "scholarship-invalid-url",
+    proposedData: { ...proposal, applicationUrl: "http://example.org/daftar" },
+    status: "pending_review",
+    submittedByUid: "editor-user",
+    submittedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  invalidUrlBatch.set(doc(invalidUrlRef, "reviewEvents", "submitted"), {
+    action: "submitted",
+    actorUid: "editor-user",
+    actorRoleAtTime: "scholarship_editor",
+    createdAt: serverTimestamp(),
+  });
+  await assertFails(invalidUrlBatch.commit());
 
   const submittedSnapshot = await getDoc(doc(reviewerDb, "scholarshipSubmissions", submissionRef.id));
   const approvedProposal = submittedSnapshot.data().proposedData;

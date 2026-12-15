@@ -20,8 +20,8 @@ export type Scholarship = {
   educationLevels: string[];
   registrationStartDate?: string;
   deadlineDate: string;
-  officialSourceUrl: string;
-  applicationUrl: string;
+  officialSourceUrl?: string;
+  applicationUrl?: string;
   sourceUpdatedAt: string;
 };
 
@@ -95,11 +95,13 @@ export function parseScholarship(
     !isNonEmptyString(value.category) ||
     !isStringArray(value.educationLevels) ||
     !isIsoDate(value.deadlineDate) ||
-    !isHttpsUrl(value.officialSourceUrl) ||
-    !isHttpsUrl(value.applicationUrl) ||
     !isIsoDate(value.sourceUpdatedAt)
   ) {
     return null;
+  }
+
+  for (const url of [value.officialSourceUrl, value.applicationUrl]) {
+    if (url !== undefined && url !== null && !isHttpsUrl(url)) return null;
   }
 
   if (
@@ -138,8 +140,12 @@ export function parseScholarship(
       ? { registrationStartDate: value.registrationStartDate }
       : {}),
     deadlineDate: value.deadlineDate,
-    officialSourceUrl: value.officialSourceUrl,
-    applicationUrl: value.applicationUrl,
+    ...(isHttpsUrl(value.officialSourceUrl)
+      ? { officialSourceUrl: value.officialSourceUrl }
+      : {}),
+    ...(isHttpsUrl(value.applicationUrl)
+      ? { applicationUrl: value.applicationUrl }
+      : {}),
     sourceUpdatedAt: value.sourceUpdatedAt,
   };
 }

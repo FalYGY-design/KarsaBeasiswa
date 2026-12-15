@@ -621,8 +621,13 @@ function ScholarshipSubmissionForm({ editMode = false }: { editMode?: boolean })
       setError("Tanggal mulai pendaftaran harus sebelum atau sama dengan tenggat.");
       return;
     }
-    if (!isHttpsUrl(values.officialSourceUrl) || !isHttpsUrl(values.applicationUrl)) {
-      setError("Sumber resmi dan tautan pendaftaran wajib menggunakan HTTPS.");
+    const officialSourceUrl = values.officialSourceUrl.trim();
+    const applicationUrl = values.applicationUrl.trim();
+    if (
+      (officialSourceUrl && !isHttpsUrl(officialSourceUrl)) ||
+      (applicationUrl && !isHttpsUrl(applicationUrl))
+    ) {
+      setError("URL sumber dan pendaftaran harus menggunakan HTTPS jika diisi.");
       return;
     }
     if (levels.length === 0) {
@@ -671,8 +676,6 @@ function ScholarshipSubmissionForm({ editMode = false }: { editMode?: boolean })
         category: values.category.trim(),
         educationLevels: levels,
         deadlineDate,
-        officialSourceUrl: values.officialSourceUrl.trim(),
-        applicationUrl: values.applicationUrl.trim(),
         sourceUpdatedAt,
         publicationState: "published",
         createdAt:
@@ -683,6 +686,8 @@ function ScholarshipSubmissionForm({ editMode = false }: { editMode?: boolean })
         createdByUid: base?.createdByUid ?? uid,
         updatedByUid: uid,
       };
+      if (officialSourceUrl) proposedData.officialSourceUrl = officialSourceUrl;
+      if (applicationUrl) proposedData.applicationUrl = applicationUrl;
       if (values.logoUrl.trim()) proposedData.logoUrl = values.logoUrl.trim();
       if (registrationStartDate) {
         proposedData.registrationStartDate = registrationStartDate;
@@ -787,12 +792,12 @@ function ScholarshipSubmissionForm({ editMode = false }: { editMode?: boolean })
             <input required type="date" value={values.deadlineDate} onChange={(event) => setField("deadlineDate", event.target.value)} />
           </label>
           <label className="form-field">
-            <span>Sumber resmi (HTTPS)</span>
-            <input required type="url" value={values.officialSourceUrl} onChange={(event) => setField("officialSourceUrl", event.target.value)} />
+            <span>Sumber resmi (URL HTTPS, opsional)</span>
+            <input type="url" value={values.officialSourceUrl} onChange={(event) => setField("officialSourceUrl", event.target.value)} />
           </label>
           <label className="form-field">
-            <span>Tautan pendaftaran resmi (HTTPS)</span>
-            <input required type="url" value={values.applicationUrl} onChange={(event) => setField("applicationUrl", event.target.value)} />
+            <span>Tautan pendaftaran (URL HTTPS, opsional)</span>
+            <input type="url" value={values.applicationUrl} onChange={(event) => setField("applicationUrl", event.target.value)} />
           </label>
           <label className="form-field">
             <span>Tanggal informasi diperiksa</span>

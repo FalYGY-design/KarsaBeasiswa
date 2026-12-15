@@ -164,7 +164,7 @@ export function ScholarshipDetailPage({
                     >
                       Buka checklist
                     </Link>
-                    {state === "active" ? (
+                    {state === "active" && scholarship.applicationUrl ? (
                       <a
                         className="button button-secondary button-full"
                         href={scholarship.applicationUrl}
@@ -173,12 +173,19 @@ export function ScholarshipDetailPage({
                       >
                         Buka pendaftaran resmi ↗
                       </a>
+                    ) : state === "active" ? (
+                      <p className="scholarship-closed-note">
+                        Tautan pendaftaran belum tersedia. Periksa kanal resmi
+                        penyelenggara sebelum mendaftar.
+                      </p>
                     ) : (
                       <p className="scholarship-closed-note">
                         {state === "upcoming" &&
                         scholarship.registrationStartDate
                           ? `Pendaftaran belum dibuka. Mulai ${formatScholarshipDate(scholarship.registrationStartDate)}.`
-                          : "Periode ini berakhir. Kunjungi sumber resmi untuk informasi siklus berikutnya."}
+                          : scholarship.officialSourceUrl
+                            ? "Periode ini berakhir. Kunjungi sumber resmi untuk informasi siklus berikutnya."
+                            : "Periode ini berakhir. Tautan sumber resmi belum tersedia."}
                       </p>
                     )}
                   </>
@@ -200,14 +207,21 @@ export function ScholarshipDetailPage({
                     Persyaratan dan jadwal mengikuti informasi penyelenggara.
                     Pastikan kembali sebelum mendaftar.
                   </p>
-                  <a
-                    className="button button-secondary button-full"
-                    href={scholarship.officialSourceUrl}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    Situs penyelenggara ↗
-                  </a>
+                  {scholarship.officialSourceUrl ? (
+                    <a
+                      className="button button-secondary button-full"
+                      href={scholarship.officialSourceUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Situs penyelenggara ↗
+                    </a>
+                  ) : (
+                    <p>
+                      Tautan sumber resmi belum tersedia. Pastikan informasi
+                      melalui kanal resmi penyelenggara.
+                    </p>
+                  )}
                   <p className="scholarship-source-updated">
                     Diperiksa{" "}
                     {formatScholarshipDate(scholarship.sourceUpdatedAt)}
