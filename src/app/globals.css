@@ -86,6 +86,18 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+a[href],
+button:not(:disabled),
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+}
+
 .site-header {
   position: relative;
   z-index: 2;
@@ -1365,9 +1377,49 @@ button.back-link {
   color: var(--text-secondary);
 }
 
+.scholarship-shortcuts {
+  margin: 0 0 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scholarship-shortcuts a {
+  min-height: 44px;
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: white;
+  color: var(--text-link);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.scholarship-shortcuts a:hover {
+  border-color: var(--color-brand);
+  background: var(--bg-brand-subtle);
+}
+
+.scholarship-shortcuts a:active {
+  background: #dce7ff;
+}
+
 .scholarship-search {
   margin: 0 0 24px;
-  display: block;
+  display: grid;
+  gap: 8px;
+}
+
+.scholarship-search label {
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .scholarship-search input {
@@ -1385,6 +1437,11 @@ button.back-link {
   border-color: var(--focus-ring);
   outline: 3px solid rgb(43 76 155 / 18%);
   outline-offset: 1px;
+}
+
+.scholarship-search small {
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 .scholarship-catalog-layout {
@@ -1455,6 +1512,16 @@ button.back-link {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.scholarship-empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.scholarship-empty-state p {
+  margin: 0;
 }
 
 .scholarship-card {
@@ -1751,7 +1818,7 @@ button.back-link {
 
 .checklist-progress {
   display: grid;
-  gap: 10px;
+  gap: 6px;
   margin: 24px 0;
   padding: 18px;
   border: 1px solid var(--border-subtle);
@@ -1759,8 +1826,18 @@ button.back-link {
   background: white;
 }
 
+.checklist-instructions {
+  max-width: 62ch;
+}
+
+.checklist-progress span {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
 .checklist-progress progress {
   width: 100%;
+  margin-top: 4px;
   height: 12px;
   accent-color: var(--color-teal);
 }
@@ -1777,6 +1854,15 @@ button.back-link {
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   background: white;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.checklist-items li:hover,
+.checklist-items li:focus-within {
+  border-color: var(--color-brand);
+  background: #fbfcff;
 }
 
 .checklist-items label {
@@ -2086,6 +2172,15 @@ button.back-link {
   .scholarship-filter-panel {
     position: static;
     padding: 16px;
+  }
+
+  .scholarship-shortcuts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scholarship-shortcuts a {
+    width: 100%;
   }
 
   .scholarship-results-heading {

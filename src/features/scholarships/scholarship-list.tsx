@@ -47,8 +47,9 @@ const PAGE_COPY: Record<
   },
   deadlines: {
     eyebrow: "Pantau persiapan",
-    title: "Tenggat terdekat",
-    description: "Favorit aktif diurutkan dari tenggat yang paling dekat.",
+    title: "Tenggat dari beasiswa favorit",
+    description:
+      "Beasiswa yang kamu simpan dan masih dibuka, diurutkan dari tanggal penutupan terdekat.",
     empty: "Belum ada tenggat untuk beasiswa favorit yang masih aktif.",
   },
   archive: {
@@ -143,7 +144,16 @@ export function ScholarshipList({
         }
         if (
           normalizedSearch &&
-          !`${scholarship.title} ${scholarship.organizerName} ${scholarship.description}`
+          ![
+            scholarship.title,
+            scholarship.organizerName,
+            scholarship.description,
+            scholarship.category,
+            ...scholarship.educationLevels,
+            ...formatBenefit(scholarship.benefit),
+            ...scholarship.requirements.map((requirement) => requirement.text),
+          ]
+            .join(" ")
             .toLocaleLowerCase("id")
             .includes(normalizedSearch)
         ) {
@@ -172,10 +182,22 @@ export function ScholarshipList({
     <p role="status">Memuat beasiswa...</p>
   ) : error && scholarships.length === 0 ? null : visibleScholarships.length ===
     0 ? (
-    <div className="notice notice-info" role="status">
-      {mode === "catalog" && isFiltering
-        ? "Tidak ada hasil yang cocok. Coba ubah kata kunci atau filter."
-        : copy.empty}
+    <div className="notice notice-info scholarship-empty-state" role="status">
+      <p>
+        {mode === "catalog" && isFiltering
+          ? "Tidak ada hasil yang cocok. Coba ubah kata kunci atau filter."
+          : copy.empty}
+      </p>
+      {mode === "favorites" && (
+        <Link className="button button-secondary" href="/app/">
+          Cari beasiswa
+        </Link>
+      )}
+      {mode === "deadlines" && (
+        <Link className="button button-secondary" href="/favorit/">
+          Buka beasiswa tersimpan
+        </Link>
+      )}
     </div>
   ) : (
     <div className="scholarship-grid">
@@ -237,18 +259,26 @@ export function ScholarshipList({
         <h1>{copy.title}</h1>
         <p>{copy.description}</p>
       </div>
+      {mode === "catalog" && !demoMode && (
+        <nav className="scholarship-shortcuts" aria-label="Pintasan beasiswa">
+          <Link href="/favorit/">Lihat beasiswa tersimpan</Link>
+          <Link href="/deadline/">Lihat tenggat dari favorit</Link>
+        </nav>
+      )}
       {mode === "catalog" && scholarships.length > 0 && (
-        <label className="scholarship-search">
-          <span className="visually-hidden">
-            Cari beasiswa atau penyelenggara
-          </span>
+        <div className="scholarship-search">
+          <label htmlFor="scholarship-search-input">
+            Cari berdasarkan nama, penyelenggara, manfaat, atau syarat
+          </label>
           <input
+            id="scholarship-search-input"
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Cari beasiswa"
+            placeholder="Contoh: S2, riset, atau nama penyelenggara"
             type="search"
             value={search}
           />
-        </label>
+          <small>Hasil berubah langsung saat kamu mengetik.</small>
+        </div>
       )}
       {error && (
         <div className="notice notice-warning" role="alert">
@@ -428,6 +458,8 @@ function ScholarshipCard({
         {!demoMode && (
           <button
             className="text-button scholarship-favorite-button"
+            aria-label={`${isFavorite ? "Hapus" : "Simpan"} ${scholarship.title} ${isFavorite ? "dari" : "ke"} favorit`}
+            aria-pressed={isFavorite}
             disabled={isPending}
             onClick={onToggleFavorite}
             type="button"

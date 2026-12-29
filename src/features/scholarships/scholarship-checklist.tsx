@@ -161,6 +161,11 @@ export function ScholarshipChecklistPage() {
         <article className="checklist-page">
           <p className="eyebrow">Persiapan beasiswa</p>
           <h1>Checklist persyaratan</h1>
+          {scholarship.requirements.length > 0 && (
+            <p className="checklist-instructions">
+              Centang persyaratan satu per satu. Perubahan disimpan otomatis.
+            </p>
+          )}
           <p>
             <Link
               className="text-link"
@@ -184,7 +189,9 @@ export function ScholarshipChecklistPage() {
             <strong>
               {completedCount} dari {scholarship.requirements.length} selesai
             </strong>
+            <span>Progres persyaratan</span>
             <progress
+              aria-label="Persyaratan selesai"
               max={scholarship.requirements.length || 1}
               value={completedCount}
             />
