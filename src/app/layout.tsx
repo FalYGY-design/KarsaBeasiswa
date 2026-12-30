@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Poppins } from "next/font/google";
+import { Inter, Oswald, Poppins, TASA_Orbiter } from "next/font/google";
 import "./globals.css";
 
 const headingFont = Poppins({
@@ -13,6 +13,19 @@ const bodyFont = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
+});
+
+const displayWordmarkFont = Oswald({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-oswald",
+});
+
+const editorialHeadingFont = TASA_Orbiter({
+  subsets: ["latin"],
+  display: "swap",
+  adjustFontFallback: false,
+  variable: "--font-tasa-orbiter",
 });
 
 export const metadata: Metadata = {
@@ -36,7 +49,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${headingFont.variable} ${bodyFont.variable}`}
+      className={`${headingFont.variable} ${bodyFont.variable} ${displayWordmarkFont.variable} ${editorialHeadingFont.variable}`}
       data-scroll-behavior="smooth"
     >
       <body>{children}</body>
