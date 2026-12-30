@@ -1,6 +1,6 @@
 "use client";
 
-import { onAuthStateChanged, reload, signOut } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -63,14 +63,8 @@ export function AdminShell({
 
     async function loadAdmin(user: NonNullable<typeof auth.currentUser>) {
       try {
-        await reload(user);
-        const freshUser = auth.currentUser;
-        if (!freshUser?.emailVerified) {
-          router.replace("/verifikasi-email/");
-          return;
-        }
         const profile = await getDoc(
-          doc(getFirebaseFirestore(), "users", freshUser.uid),
+          doc(getFirebaseFirestore(), "users", user.uid),
         );
         const role = profile.data()?.role;
         if (role !== "scholarship_editor" && role !== "super_admin") {
@@ -82,7 +76,7 @@ export function AdminShell({
           return;
         }
         if (isMounted) {
-          setAdmin({ uid: freshUser.uid, role });
+          setAdmin({ uid: user.uid, role });
         }
       } catch (loadError) {
         if (isMounted) setError(getFirebaseErrorMessage(loadError));
@@ -117,6 +111,7 @@ export function AdminShell({
           { href: "/admin/pengguna/", label: "Pengguna" },
         ]
       : []),
+    { href: "/app/", label: "Ruang mahasiswa" },
   ];
   const currentPath = pathname.replace(/\/$/, "") || "/";
 
@@ -126,7 +121,7 @@ export function AdminShell({
         Lewati ke konten
       </a>
       <header className="member-topbar">
-        <Brand />
+        <Brand href="/admin/beasiswa/" label="KarsaBeasiswa, area admin" />
         <p>Area admin</p>
         <button
           className="button button-secondary"

@@ -4,15 +4,11 @@ import {
   createUserWithEmailAndPassword,
   getAdditionalUserInfo,
   GoogleAuthProvider,
-  reload,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   verifyPasswordResetCode,
   confirmPasswordReset,
-  onAuthStateChanged,
-  signOut,
 } from "firebase/auth";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -106,30 +102,18 @@ export function LoginForm() {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [needsVerification, setNeedsVerification] = useState(false);
 
   async function submitEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setNeedsVerification(false);
     setIsLoading(true);
 
     try {
-      const credential = await signInWithEmailAndPassword(
+      await signInWithEmailAndPassword(
         getFirebaseAuth(),
         email.trim(),
         password,
       );
-
-      if (!credential.user.emailVerified) {
-        setNeedsVerification(true);
-        await sendEmailVerification(
-          credential.user,
-          actionCodeSettings("/verifikasi-email/"),
-        );
-        router.replace("/verifikasi-email/");
-        return;
-      }
 
       router.replace("/app/");
     } catch (submitError) {
@@ -186,15 +170,6 @@ export function LoginForm() {
         }
       }
 
-      if (!result.user.emailVerified) {
-        await sendEmailVerification(
-          result.user,
-          actionCodeSettings("/verifikasi-email/"),
-        );
-        router.replace("/verifikasi-email/");
-        return;
-      }
-
       router.replace("/app/");
     } catch (submitError) {
       setError(getFirebaseErrorMessage(submitError));
@@ -235,11 +210,6 @@ export function LoginForm() {
           </Link>
         </div>
         <FormFeedback error={error} success="" />
-        {needsVerification && (
-          <Link className="back-link" href="/verifikasi-email/">
-            Buka halaman verifikasi email
-          </Link>
-        )}
         <button
           className="button button-primary button-full"
           disabled={!isFirebaseConfigured || isLoading}
@@ -302,12 +272,10 @@ export function RegisterForm() {
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setSuccess("");
 
     if (!PRIVACY_POLICY_READY) {
       setError(
@@ -351,17 +319,7 @@ export function RegisterForm() {
         throw profileError;
       }
 
-      try {
-        await sendEmailVerification(
-          credential.user,
-          actionCodeSettings("/verifikasi-email/"),
-        );
-        router.replace("/verifikasi-email/");
-      } catch (verificationError) {
-        setSuccess(
-          `Akun dan profil berhasil dibuat, tetapi email verifikasi belum terkirim. ${getFirebaseErrorMessage(verificationError)}`,
-        );
-      }
+      router.replace("/app/");
     } catch (submitError) {
       setError(getFirebaseErrorMessage(submitError));
     } finally {
@@ -437,7 +395,7 @@ export function RegisterForm() {
             .
           </span>
         </label>
-        <FormFeedback error={error} success={success} />
+        <FormFeedback error={error} success="" />
         <button
           className="button button-primary button-full"
           disabled={
@@ -454,11 +412,6 @@ export function RegisterForm() {
       <p className="auth-switch">
         Sudah punya akun? <Link href="/login/">Masuk</Link>
       </p>
-      {success && (
-        <Link className="back-link" href="/verifikasi-email/">
-          Buka halaman verifikasi
-        </Link>
-      )}
     </div>
   );
 }
@@ -657,137 +610,6 @@ export function ResetPasswordForm() {
       {!isCodeValid && !isCheckingCode && !success && (
         <Link className="button button-secondary button-full" href="/lupa-password/">
           Minta tautan reset baru
-        </Link>
-      )}
-    </div>
-  );
-}
-
-export function VerifyEmailStatus() {
-  const router = useRouter();
-  const [isChecking, setIsChecking] = useState(isFirebaseConfigured);
-  const [isSending, setIsSending] = useState(false);
-  const [isVerified, setIsVerified] = useState(false);
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState(
-    isFirebaseConfigured
-      ? ""
-      : "Firebase belum dikonfigurasi. Status verifikasi belum tersedia.",
-  );
-  const [success, setSuccess] = useState("");
-
-  useEffect(() => {
-    if (!isFirebaseConfigured) return;
-
-    const auth = getFirebaseAuth();
-    return onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        setError("Sesi akun tidak ditemukan. Masuk kembali untuk melanjutkan.");
-        setIsChecking(false);
-        return;
-      }
-      setEmail(user.email ?? "");
-      setIsVerified(user.emailVerified);
-      setIsChecking(false);
-    });
-  }, []);
-
-  async function refreshStatus() {
-    const user = getFirebaseAuth().currentUser;
-    if (!user) {
-      setError("Sesi akun berakhir. Masuk kembali untuk melanjutkan.");
-      return;
-    }
-
-    setError("");
-    try {
-      await reload(user);
-      setIsVerified(getFirebaseAuth().currentUser?.emailVerified ?? false);
-      if (getFirebaseAuth().currentUser?.emailVerified) {
-        setSuccess("Email sudah terverifikasi. Kamu dapat melanjutkan.");
-      } else {
-        setSuccess("Email belum terverifikasi. Buka tautan di email lalu cek lagi.");
-      }
-    } catch (refreshError) {
-      setError(getFirebaseErrorMessage(refreshError));
-    }
-  }
-
-  async function resendVerification() {
-    const user = getFirebaseAuth().currentUser;
-    if (!user) {
-      setError("Sesi akun berakhir. Masuk kembali untuk meminta tautan baru.");
-      return;
-    }
-
-    setError("");
-    setSuccess("");
-    setIsSending(true);
-    try {
-      await sendEmailVerification(
-        user,
-        actionCodeSettings("/verifikasi-email/"),
-      );
-      setSuccess("Tautan verifikasi dikirim. Periksa email dan folder spam.");
-    } catch (sendError) {
-      setError(getFirebaseErrorMessage(sendError));
-    } finally {
-      setIsSending(false);
-    }
-  }
-
-  async function logout() {
-    try {
-      await signOut(getFirebaseAuth());
-      router.replace("/login/");
-    } catch (logoutError) {
-      setError(getFirebaseErrorMessage(logoutError));
-    }
-  }
-
-  return (
-    <div className="auth-form">
-      {isChecking && (
-        <p className="form-help" role="status">
-          Memeriksa sesi akun...
-        </p>
-      )}
-      {!isChecking && email && (
-        <p className="form-help">
-          Tautan verifikasi dikirim ke <strong>{email}</strong>. Setelah
-          memverifikasi, kembali ke halaman ini.
-        </p>
-      )}
-      <FormFeedback error={error} success={success} />
-      {isVerified ? (
-        <Link className="button button-primary button-full" href="/app/">
-          Lanjut ke KarsaBeasiswa
-        </Link>
-      ) : email ? (
-        <>
-          <button
-            className="button button-primary button-full"
-            disabled={isSending || isChecking || !isFirebaseConfigured}
-            onClick={resendVerification}
-            type="button"
-          >
-            {isSending ? "Mengirim..." : "Kirim ulang tautan verifikasi"}
-          </button>
-          <button
-            className="button button-secondary button-full"
-            disabled={isChecking || !isFirebaseConfigured}
-            onClick={refreshStatus}
-            type="button"
-          >
-            Saya sudah memverifikasi
-          </button>
-          <button className="back-link" onClick={logout} type="button">
-            Keluar dari akun ini
-          </button>
-        </>
-      ) : (
-        <Link className="button button-primary button-full" href="/login/">
-          Masuk kembali
         </Link>
       )}
     </div>

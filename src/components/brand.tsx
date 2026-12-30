@@ -1,8 +1,14 @@
 import Link from "next/link";
 
-export function Brand() {
+export function Brand({
+  href = "/",
+  label = "KarsaBeasiswa, beranda",
+}: {
+  href?: string;
+  label?: string;
+}) {
   return (
-    <Link className="brand" href="/" aria-label="KarsaBeasiswa, beranda">
+    <Link className="brand" href={href} aria-label={label}>
       KarsaBeasiswa
     </Link>
   );

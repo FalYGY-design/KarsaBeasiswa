@@ -7,12 +7,8 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function verifiedAccount() {
-      return signedIn() && request.auth.token.email_verified == true;
-    }
-
     function hasRole(role) {
-      return verifiedAccount()
+      return signedIn()
         && exists(
           /databases/$(database)/documents/users/$(request.auth.uid)
         )
@@ -205,7 +201,7 @@ service cloud.firestore {
     }
 
     match /scholarships/{scholarshipId} {
-      allow get, list: if (verifiedAccount()
+      allow get, list: if (signedIn()
           && resource.data.publicationState == 'published')
         || isScholarshipEditor();
       allow create, update: if isSuperAdmin()
@@ -245,11 +241,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      allow get: if (verifiedAccount() && request.auth.uid == uid)
+      allow get: if (signedIn() && request.auth.uid == uid)
         || isSuperAdmin();
       allow list: if isSuperAdmin();
 
-      allow update: if verifiedAccount()
+      allow update: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['displayName', 'updatedAt'])
@@ -266,12 +262,12 @@ service cloud.firestore {
         && request.resource.data.role in ['student', 'scholarship_editor']
         && request.resource.data.updatedAt == request.time;
 
-      allow delete: if verifiedAccount() && request.auth.uid == uid;
+      allow delete: if signedIn() && request.auth.uid == uid;
 
       match /favorites/{scholarshipId} {
-        allow get, list, delete: if verifiedAccount()
+        allow get, list, delete: if signedIn()
           && request.auth.uid == uid;
-        allow create: if verifiedAccount()
+        allow create: if signedIn()
           && request.auth.uid == uid
           && publishedScholarship(scholarshipId)
           && request.resource.data.keys().hasOnly([
@@ -287,9 +283,9 @@ service cloud.firestore {
       }
 
       match /checklists/{scholarshipId} {
-        allow get, list, delete: if verifiedAccount()
+        allow get, list, delete: if signedIn()
           && request.auth.uid == uid;
-        allow create, update: if verifiedAccount()
+        allow create, update: if signedIn()
           && request.auth.uid == uid
           && request.resource.data.keys().hasOnly([
             'scholarshipId',

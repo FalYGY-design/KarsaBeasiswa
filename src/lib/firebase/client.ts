@@ -70,7 +70,7 @@ export function getFirebaseErrorMessage(error: unknown): string {
     return "Tautan ini sudah kedaluwarsa atau tidak valid. Minta tautan baru.";
   }
   if (code === "firestore/permission-denied" || code === "permission-denied") {
-    return "Firestore menolak akses. Pastikan email sudah diverifikasi, lalu keluar dan masuk kembali.";
+    return "Akses ke data ditolak. Pastikan kamu sudah masuk dengan akun yang sesuai, lalu coba lagi.";
   }
   if (code === "firestore/unavailable" || code === "unavailable") {
     return "Layanan data sedang tidak tersedia. Periksa koneksi lalu coba lagi.";

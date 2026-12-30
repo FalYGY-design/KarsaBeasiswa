@@ -1,6 +1,6 @@
 "use client";
 
-import { onAuthStateChanged, reload, signOut } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -48,37 +48,36 @@ export function StudentShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
+    let isMounted = true;
     const auth = getFirebaseAuth();
-    return onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
         router.replace("/login/");
         return;
       }
 
       try {
-        await reload(user);
-        const freshUser = auth.currentUser;
-        if (!freshUser?.emailVerified) {
-          router.replace("/verifikasi-email/");
-          return;
-        }
-        const tokenResult = await freshUser.getIdTokenResult();
-        if (tokenResult.claims.email_verified !== true) {
-          await freshUser.getIdToken(true);
-        }
         const profile = await getDoc(
-          doc(getFirebaseFirestore(), "users", freshUser.uid),
+          doc(getFirebaseFirestore(), "users", user.uid),
         );
+        if (!isMounted) return;
         const role = profile.data()?.role;
         setHasAdminAccess(
           role === "scholarship_editor" || role === "super_admin",
         );
         setIsChecking(false);
       } catch (authError) {
-        setError(getFirebaseErrorMessage(authError));
-        setIsChecking(false);
+        if (isMounted) {
+          setError(getFirebaseErrorMessage(authError));
+          setIsChecking(false);
+        }
       }
     });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, [router]);
 
   async function logout() {
@@ -99,7 +98,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
         Lewati ke konten
       </a>
       <header className="member-topbar">
-        <Brand />
+        <Brand href="/app/" label="KarsaBeasiswa, ruang mahasiswa" />
         <p>Ruang mahasiswa</p>
         <button
           className="button button-secondary"

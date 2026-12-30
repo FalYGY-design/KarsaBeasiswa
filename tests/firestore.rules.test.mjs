@@ -103,8 +103,9 @@ test("verified account can query only published scholarships", async () => {
   }
 });
 
-test("unverified account cannot read a published scholarship", async () => {
+test("newly registered account without email verification can read published scholarships", async () => {
   await seedScholarship("published-unverified", "published");
+  await seedScholarship("withdrawn-unverified", "withdrawn");
   const db = testEnvironment
     .authenticatedContext("student-unverified-reader", {
       email: "unverified-reader@example.test",
@@ -112,18 +113,28 @@ test("unverified account cannot read a published scholarship", async () => {
     })
     .firestore();
 
-  await assertFails(getDoc(doc(db, "scholarships", "published-unverified")));
+  await assertSucceeds(getDoc(doc(db, "scholarships", "published-unverified")));
+  await assertFails(getDoc(doc(db, "scholarships", "withdrawn-unverified")));
 });
 
-test("unverified account cannot read its own profile", async () => {
+test("newly registered account without email verification can read and update its own profile", async () => {
+  await seedStudentProfile("student-unverified-profile", "unverified-profile@example.test");
+  await seedStudentProfile("student-other-profile", "other-profile@example.test");
   const db = testEnvironment
-    .authenticatedContext("student-1", {
-      email: "student@example.test",
+    .authenticatedContext("student-unverified-profile", {
+      email: "unverified-profile@example.test",
       email_verified: false,
     })
     .firestore();
 
-  await assertFails(getDoc(doc(db, "users", "student-1")));
+  await assertSucceeds(getDoc(doc(db, "users", "student-unverified-profile")));
+  await assertSucceeds(
+    updateDoc(doc(db, "users", "student-unverified-profile"), {
+      displayName: "Mahasiswa Baru",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertFails(getDoc(doc(db, "users", "student-other-profile")));
 });
 
 test("verified account can read its own profile", async () => {
@@ -289,31 +300,36 @@ test("another account cannot read or delete private tracking data", async () => 
   await assertFails(deleteDoc(doc(otherDb, "users", "student-owner")));
 });
 
-test("unverified account cannot delete its profile or tracking data", async () => {
+test("newly registered account without email verification can manage and delete its own profile and tracking data", async () => {
   await seedStudentProfile("student-unverified", "unverified@example.test");
-  await testEnvironment.withSecurityRulesDisabled(async (context) => {
-    await setDoc(
-      doc(
-        context.firestore(),
-        "users",
-        "student-unverified",
-        "favorites",
-        "award-1",
-      ),
-      { scholarshipId: "award-1", createdAt: Timestamp.now() },
-    );
-  });
-
+  await seedScholarship("award-unverified", "published", ["req-1"]);
   const db = testEnvironment
     .authenticatedContext("student-unverified", {
       email: "unverified@example.test",
       email_verified: false,
     })
     .firestore();
-  await assertFails(deleteDoc(doc(db, "users", "student-unverified")));
-  await assertFails(
-    deleteDoc(doc(db, "users", "student-unverified", "favorites", "award-1")),
+
+  await assertSucceeds(
+    setDoc(doc(db, "users", "student-unverified", "favorites", "award-unverified"), {
+      scholarshipId: "award-unverified",
+      createdAt: serverTimestamp(),
+    }),
   );
+  await assertSucceeds(
+    setDoc(doc(db, "users", "student-unverified", "checklists", "award-unverified"), {
+      scholarshipId: "award-unverified",
+      checkedRequirementIds: ["req-1"],
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(
+    deleteDoc(doc(db, "users", "student-unverified", "favorites", "award-unverified")),
+  );
+  await assertSucceeds(
+    deleteDoc(doc(db, "users", "student-unverified", "checklists", "award-unverified")),
+  );
+  await assertSucceeds(deleteDoc(doc(db, "users", "student-unverified")));
 });
 
 test("account can create its own profile after accepting the active privacy version", async () => {

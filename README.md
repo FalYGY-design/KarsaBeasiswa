@@ -44,7 +44,7 @@ browser; jangan pernah menaruh service-account key atau kredensial Admin SDK di
 Pages. Workflow menerima konfigurasi tersebut sebagai Actions variables atau
 secrets. Workflow memakai base path `/KarsaBeasiswa` untuk URL project Pages.
 Tambahkan domain `falygy-design.github.io` ke **Firebase Authentication →
-Settings → Authorized domains** agar masuk dan tautan verifikasi bisa digunakan.
+Settings → Authorized domains** agar masuk dan tautan reset kata sandi bisa digunakan.
 Setelah workflow selesai, situs tersedia di
 `https://falygy-design.github.io/KarsaBeasiswa/`.
 
@@ -54,7 +54,7 @@ fitur akun.
 
 ## Mengakses area admin
 
-1. Daftarkan akun biasa di situs dan verifikasi emailnya.
+1. Daftarkan akun biasa di situs.
 2. Di Firebase Console, buka **Authentication → Users**, salin UID akun
    tersebut, lalu buka **Firestore Database → `users` → dokumen dengan UID itu**.
 3. Ubah field `role` dari `student` menjadi string `super_admin` untuk akun

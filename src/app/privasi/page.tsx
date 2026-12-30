@@ -62,7 +62,7 @@ export default function PrivacyPage() {
           <p>
             KarsaBeasiswa menggunakan Firebase Authentication dan Cloud
             Firestore. Akses data dibatasi dengan aturan keamanan berbasis
-            verifikasi email, peran, dan kepemilikan data.
+            autentikasi akun, peran, dan kepemilikan data.
           </p>
           <p>
             KarsaBeasiswa tidak menggunakan analytics pihak ketiga atau

@@ -7,8 +7,6 @@ import {
   onAuthStateChanged,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
-  reload,
-  signOut,
   type User,
 } from "firebase/auth";
 import {
@@ -23,7 +21,7 @@ import {
 } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Brand } from "@/components/brand";
+import { StudentShell } from "@/features/auth/student-app";
 import {
   getFirebaseAuth,
   getFirebaseErrorMessage,
@@ -35,13 +33,20 @@ const PRIVATE_COLLECTIONS = ["favorites", "checklists"] as const;
 const DELETE_BATCH_SIZE = 400;
 
 export function ProfilePage() {
+  return (
+    <StudentShell>
+      <ProfileContent />
+    </StudentShell>
+  );
+}
+
+function ProfileContent() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [profileExists, setProfileExists] = useState(false);
   const [isChecking, setIsChecking] = useState(isFirebaseConfigured);
   const [isSaving, setIsSaving] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDeletion, setConfirmDeletion] = useState(false);
   const [password, setPassword] = useState("");
@@ -65,7 +70,10 @@ export function ProfilePage() {
     const auth = getFirebaseAuth();
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       if (!currentUser) {
-        router.replace("/login/");
+        if (isMounted) {
+          setUser(null);
+          setIsChecking(false);
+        }
         return;
       }
       void loadProfile(currentUser);
@@ -73,24 +81,17 @@ export function ProfilePage() {
 
     async function loadProfile(currentUser: User) {
       try {
-        await reload(currentUser);
-        const freshUser = auth.currentUser;
-        if (!freshUser?.emailVerified) {
-          router.replace("/verifikasi-email/");
-          return;
-        }
-
         const profile = await getDoc(
-          doc(getFirebaseFirestore(), "users", freshUser.uid),
+          doc(getFirebaseFirestore(), "users", currentUser.uid),
         );
         if (!isMounted) return;
 
-        setUser(freshUser);
+        setUser(currentUser);
         setProfileExists(profile.exists());
         setDisplayName(
           profile.exists()
             ? String(profile.data().displayName ?? "")
-            : freshUser.displayName ?? "",
+            : currentUser.displayName ?? "",
         );
         if (!profile.exists()) {
           setError(
@@ -108,7 +109,7 @@ export function ProfilePage() {
       isMounted = false;
       unsubscribe();
     };
-  }, [router]);
+  }, []);
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,18 +135,6 @@ export function ProfilePage() {
       setError(getFirebaseErrorMessage(saveError));
     } finally {
       setIsSaving(false);
-    }
-  }
-
-  async function logout() {
-    setError("");
-    setIsSigningOut(true);
-    try {
-      await signOut(getFirebaseAuth());
-      router.replace("/");
-    } catch (logoutError) {
-      setError(getFirebaseErrorMessage(logoutError));
-      setIsSigningOut(false);
     }
   }
 
@@ -190,7 +179,11 @@ export function ProfilePage() {
         const snapshot = await getDocs(
           collection(db, "users", user.uid, collectionName),
         );
-        for (let offset = 0; offset < snapshot.docs.length; offset += DELETE_BATCH_SIZE) {
+        for (
+          let offset = 0;
+          offset < snapshot.docs.length;
+          offset += DELETE_BATCH_SIZE
+        ) {
           const batch = writeBatch(db);
           snapshot.docs
             .slice(offset, offset + DELETE_BATCH_SIZE)
@@ -216,135 +209,130 @@ export function ProfilePage() {
   }
 
   return (
-    <main className="member-page">
-      <header className="member-header">
-        <Brand />
-        <button
-          className="button button-secondary"
-          disabled={isSigningOut || isDeleting || !isFirebaseConfigured}
-          onClick={logout}
-          type="button"
-        >
-          {isSigningOut ? "Keluar..." : "Keluar"}
-        </button>
-      </header>
-      <section className="member-content" aria-labelledby="profile-title">
-        {isChecking ? (
-          <p role="status">Memeriksa profil akun...</p>
-        ) : !user ? (
-          <div className="notice notice-warning" role="alert">
-            {error || "Sesi akun tidak tersedia."}
-          </div>
-        ) : (
-          <>
+    <article className="profile-page" aria-labelledby="profile-title">
+      {isChecking ? (
+        <p role="status">Memeriksa profil akun...</p>
+      ) : !user ? (
+        <div className="notice notice-warning" role="alert">
+          {error || "Sesi akun tidak tersedia."}
+        </div>
+      ) : (
+        <>
+          <div className="scholarship-page-heading">
             <p className="eyebrow">Pengaturan akun</p>
             <h1 id="profile-title">Profilmu</h1>
             <p>
               Perbarui nama tampilan atau hapus akun beserta data pribadi yang
               tersimpan di KarsaBeasiswa.
             </p>
-            {error && (
-              <div className="notice notice-warning" role="alert">
-                {error}
-              </div>
-            )}
-            {success && (
-              <div className="notice notice-info" role="status">
-                {success}
-              </div>
-            )}
-            <section aria-labelledby="profile-details-title">
-              <h2 id="profile-details-title">Informasi akun</h2>
-              <p>{user.email}</p>
-              {profileExists ? (
-                <form className="auth-form" onSubmit={saveProfile}>
-                  <label className="form-field">
-                    <span>Nama lengkap</span>
-                    <input
-                      autoComplete="name"
-                      disabled={isSaving || isDeleting}
-                      maxLength={100}
-                      onChange={(event) => setDisplayName(event.target.value)}
-                      required
-                      value={displayName}
-                    />
-                  </label>
-                  <button
-                    className="button button-primary"
-                    disabled={isSaving || isDeleting}
-                    type="submit"
-                  >
-                    {isSaving ? "Menyimpan..." : "Simpan perubahan"}
-                  </button>
-                </form>
-              ) : (
-                <p className="form-help">
-                  Profil belum tersedia untuk diubah. Penghapusan akun tetap
-                  dapat dicoba jika kamu ingin menghapus akun ini.
-                </p>
-              )}
-            </section>
-            <section aria-labelledby="delete-account-title">
-              <h2 id="delete-account-title">Hapus akun</h2>
-              <p>
-                Tindakan ini menghapus profil, favorit, checklist, dan akun
-                Firebase-mu. Catatan review admin yang memakai UID pseudonim
-                mengikuti masa retensi pada pemberitahuan privasi.
-              </p>
-              <form className="auth-form" onSubmit={removeAccount}>
-                {hasPasswordProvider ? (
-                  <label className="form-field">
-                    <span>Kata sandi akun</span>
-                    <input
-                      autoComplete="current-password"
-                      disabled={isDeleting}
-                      onChange={(event) => setPassword(event.target.value)}
-                      required
-                      type="password"
-                      value={password}
-                    />
-                  </label>
-                ) : hasGoogleProvider ? (
-                  <p className="form-help">
-                    Konfirmasikan identitas dengan akun Google yang sama saat
-                    diminta.
-                  </p>
-                ) : (
-                  <p className="form-help" role="alert">
-                    Metode masuk akun ini belum didukung untuk mengonfirmasi
-                    penghapusan.
-                  </p>
-                )}
-                <label className="consent-row">
+          </div>
+          {error && (
+            <div className="notice notice-warning" role="alert">
+              {error}
+            </div>
+          )}
+          {success && (
+            <div className="notice notice-info" role="status">
+              {success}
+            </div>
+          )}
+          <section
+            className="profile-card"
+            aria-labelledby="profile-details-title"
+          >
+            <h2 id="profile-details-title">Informasi akun</h2>
+            <p className="profile-email">{user.email}</p>
+            {profileExists ? (
+              <form className="auth-form" onSubmit={saveProfile}>
+                <label className="form-field">
+                  <span>Nama lengkap</span>
                   <input
-                    checked={confirmDeletion}
-                    disabled={isDeleting}
-                    onChange={(event) => setConfirmDeletion(event.target.checked)}
+                    autoComplete="name"
+                    disabled={isSaving || isDeleting}
+                    maxLength={100}
+                    onChange={(event) => setDisplayName(event.target.value)}
                     required
-                    type="checkbox"
+                    value={displayName}
                   />
-                  <span>
-                    Saya paham bahwa penghapusan data ini tidak dapat dibatalkan.
-                  </span>
                 </label>
                 <button
-                  className="button button-secondary"
-                  disabled={
-                    isDeleting ||
-                    !isFirebaseConfigured ||
-                    !confirmDeletion ||
-                    (hasPasswordProvider && !password) ||
-                    (!hasPasswordProvider && !hasGoogleProvider)
-                  }
+                  className="button button-primary"
+                  disabled={isSaving || isDeleting}
                   type="submit"
                 >
-                  {isDeleting ? "Menghapus data..." : "Hapus akun dan data"}
+                  {isSaving ? "Menyimpan..." : "Simpan perubahan"}
                 </button>
               </form>
-            </section>
-          </>
-        )}
-      </section>
-    </main>
+            ) : (
+              <p className="form-help">
+                Profil belum tersedia untuk diubah. Penghapusan akun tetap dapat
+                dicoba jika kamu ingin menghapus akun ini.
+              </p>
+            )}
+          </section>
+          <section
+            className="profile-card profile-card-danger"
+            aria-labelledby="delete-account-title"
+          >
+            <h2 id="delete-account-title">Hapus akun</h2>
+            <p>
+              Tindakan ini menghapus profil, favorit, checklist, dan akun
+              Firebase-mu. Catatan review admin yang memakai UID pseudonim
+              mengikuti masa retensi pada pemberitahuan privasi.
+            </p>
+            <form className="auth-form" onSubmit={removeAccount}>
+              {hasPasswordProvider ? (
+                <label className="form-field">
+                  <span>Kata sandi akun</span>
+                  <input
+                    autoComplete="current-password"
+                    disabled={isDeleting}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    type="password"
+                    value={password}
+                  />
+                </label>
+              ) : hasGoogleProvider ? (
+                <p className="form-help">
+                  Konfirmasikan identitas dengan akun Google yang sama saat
+                  diminta.
+                </p>
+              ) : (
+                <p className="form-help" role="alert">
+                  Metode masuk akun ini belum didukung untuk mengonfirmasi
+                  penghapusan.
+                </p>
+              )}
+              <label className="consent-row">
+                <input
+                  checked={confirmDeletion}
+                  disabled={isDeleting}
+                  onChange={(event) => setConfirmDeletion(event.target.checked)}
+                  required
+                  type="checkbox"
+                />
+                <span>
+                  Saya paham bahwa penghapusan data ini tidak dapat dibatalkan.
+                </span>
+              </label>
+              <button
+                className="button button-secondary"
+                disabled={
+                  isDeleting ||
+                  !isFirebaseConfigured ||
+                  !confirmDeletion ||
+                  (hasPasswordProvider && !password) ||
+                  (!hasPasswordProvider && !hasGoogleProvider)
+                }
+                type="submit"
+              >
+                {isDeleting ? "Menghapus data..." : "Hapus akun dan data"}
+              </button>
+            </form>
+          </section>
+        </>
+      )}
+    </article>
   );
 }
