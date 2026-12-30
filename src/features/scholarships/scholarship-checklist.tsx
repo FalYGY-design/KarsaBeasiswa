@@ -169,7 +169,7 @@ export function ScholarshipChecklistPage() {
           <p>
             <Link
               className="text-link"
-              href={`/beasiswa/detail?id=${encodeURIComponent(scholarship.id)}`}
+              href={`/beasiswa/detail/?id=${encodeURIComponent(scholarship.id)}`}
             >
               {scholarship.title}
             </Link>

@@ -56,6 +56,39 @@ export function deadlineState(
   return "active";
 }
 
+export function daysUntilDate(
+  targetDate: string,
+  now: Date = new Date(),
+): number | null {
+  if (!isIsoDate(targetDate)) return null;
+  const today = makassarDate(now);
+  const startMs = Date.parse(`${today}T00:00:00.000Z`);
+  const targetMs = Date.parse(`${targetDate}T00:00:00.000Z`);
+  return Math.round((targetMs - startMs) / 86_400_000);
+}
+
+export function formatDeadlineCountdown(
+  deadlineDate: string,
+  now: Date = new Date(),
+  registrationStartDate?: string,
+): string | null {
+  const state = deadlineState(deadlineDate, now, registrationStartDate);
+  if (state === "active") {
+    const daysLeft = daysUntilDate(deadlineDate, now);
+    if (daysLeft === null) return null;
+    if (daysLeft === 0) return "Berakhir hari ini";
+    if (daysLeft === 1) return "Berakhir besok";
+    return `${daysLeft} hari lagi`;
+  }
+  if (state === "upcoming" && registrationStartDate) {
+    const daysToOpen = daysUntilDate(registrationStartDate, now);
+    if (daysToOpen === null) return null;
+    if (daysToOpen === 1) return "Dibuka besok";
+    return `Dibuka dalam ${daysToOpen} hari`;
+  }
+  return null;
+}
+
 export function formatScholarshipDate(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Intl.DateTimeFormat("id-ID", {

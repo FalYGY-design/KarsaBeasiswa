@@ -18,15 +18,19 @@ import {
   loadFavoriteIds,
   loadPublishedScholarships,
 } from "@/features/scholarships/data";
+import { ScholarshipLogo } from "@/features/scholarships/scholarship-logo";
 import {
   deadlineState,
   formatBenefit,
+  formatDeadlineCountdown,
   formatScholarshipDate,
   type Scholarship,
+  type ScholarshipDeadlineState,
 } from "@/features/scholarships/types";
 import { DEMO_SCHOLARSHIPS } from "@/features/scholarships/demo-data";
 
 type ListMode = "catalog" | "favorites" | "deadlines" | "archive";
+type CatalogStatusFilter = "" | "active" | "upcoming";
 
 const PAGE_COPY: Record<
   ListMode,
@@ -36,8 +40,9 @@ const PAGE_COPY: Record<
     eyebrow: "Ruang mahasiswa",
     title: "Cari beasiswa",
     description:
-      "Cari peluang dari sumber resmi, lalu simpan yang ingin kamu pantau.",
-    empty: "Belum ada beasiswa yang sedang dibuka saat ini. Periksa kembali nanti.",
+      "Cari peluang yang sedang atau segera dibuka dari sumber resmi, lalu simpan yang ingin kamu pantau.",
+    empty:
+      "Belum ada beasiswa yang sedang atau segera dibuka saat ini. Periksa kembali nanti.",
   },
   favorites: {
     eyebrow: "Pantau persiapan",
@@ -49,8 +54,9 @@ const PAGE_COPY: Record<
     eyebrow: "Pantau persiapan",
     title: "Tenggat dari beasiswa favorit",
     description:
-      "Beasiswa yang kamu simpan dan masih dibuka, diurutkan dari tanggal penutupan terdekat.",
-    empty: "Belum ada tenggat untuk beasiswa favorit yang masih aktif.",
+      "Beasiswa yang kamu simpan yang sedang atau segera dibuka, diurutkan dari jadwal terdekat.",
+    empty:
+      "Belum ada tenggat untuk beasiswa favorit yang sedang atau segera dibuka.",
   },
   archive: {
     eyebrow: "Riwayat peluang",
@@ -60,6 +66,13 @@ const PAGE_COPY: Record<
     empty: "Belum ada beasiswa berakhir yang tersedia di arsip.",
   },
 };
+
+function stateSortRank(state: ScholarshipDeadlineState): number {
+  if (state === "active") return 0;
+  if (state === "upcoming") return 1;
+  if (state === "ended") return 2;
+  return 3;
+}
 
 export function ScholarshipList({
   mode,
@@ -75,6 +88,7 @@ export function ScholarshipList({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [educationLevel, setEducationLevel] = useState("");
+  const [statusFilter, setStatusFilter] = useState<CatalogStatusFilter>("");
   const [invalidCount, setInvalidCount] = useState(0);
   const [isLoading, setIsLoading] = useState(!demoMode);
   const [pendingFavoriteId, setPendingFavoriteId] = useState("");
@@ -108,33 +122,61 @@ export function ScholarshipList({
     });
   }, [demoMode, loadData]);
 
+  const modeScholarships = useMemo(() => {
+    const now = new Date();
+    return scholarships.filter((scholarship) => {
+      const state = deadlineState(
+        scholarship.deadlineDate,
+        now,
+        scholarship.registrationStartDate,
+      );
+      if (
+        mode === "catalog" &&
+        !demoMode &&
+        state !== "active" &&
+        state !== "upcoming"
+      ) {
+        return false;
+      }
+      if (mode === "favorites" && !favoriteIds.has(scholarship.id)) {
+        return false;
+      }
+      if (
+        mode === "deadlines" &&
+        (!favoriteIds.has(scholarship.id) ||
+          (state !== "active" && state !== "upcoming"))
+      ) {
+        return false;
+      }
+      if (mode === "archive" && state !== "ended") return false;
+      return true;
+    });
+  }, [demoMode, favoriteIds, mode, scholarships]);
+
   const categories = useMemo(
-    () => [...new Set(scholarships.map((item) => item.category))].sort(),
-    [scholarships],
+    () => [...new Set(modeScholarships.map((item) => item.category))].sort(),
+    [modeScholarships],
   );
   const educationLevels = useMemo(
     () =>
-      [...new Set(scholarships.flatMap((item) => item.educationLevels))].sort(),
-    [scholarships],
+      [
+        ...new Set(modeScholarships.flatMap((item) => item.educationLevels)),
+      ].sort(),
+    [modeScholarships],
   );
   const visibleScholarships = useMemo(() => {
+    const now = new Date();
     const normalizedSearch = search.trim().toLocaleLowerCase("id");
-    return scholarships
+    return modeScholarships
       .filter((scholarship) => {
         const state = deadlineState(
           scholarship.deadlineDate,
-          new Date(),
+          now,
           scholarship.registrationStartDate,
         );
-        if (mode === "catalog" && !demoMode && state !== "active") return false;
-        if (mode === "favorites" && !favoriteIds.has(scholarship.id)) return false;
-        if (
-          mode === "deadlines" &&
-          (!favoriteIds.has(scholarship.id) || state !== "active")
-        ) {
+        if (mode === "catalog" && !demoMode && statusFilter && state !== statusFilter) {
           return false;
         }
-        if (mode === "archive" && state !== "ended") return false;
         if (category && scholarship.category !== category) return false;
         if (
           educationLevel &&
@@ -161,10 +203,40 @@ export function ScholarshipList({
         }
         return true;
       })
-      .sort((first, second) =>
-        first.deadlineDate.localeCompare(second.deadlineDate),
-      );
-  }, [category, demoMode, educationLevel, favoriteIds, mode, scholarships, search]);
+      .sort((first, second) => {
+        if (mode === "archive") {
+          return second.deadlineDate.localeCompare(first.deadlineDate);
+        }
+        const firstState = deadlineState(
+          first.deadlineDate,
+          now,
+          first.registrationStartDate,
+        );
+        const secondState = deadlineState(
+          second.deadlineDate,
+          now,
+          second.registrationStartDate,
+        );
+        const rankDiff = stateSortRank(firstState) - stateSortRank(secondState);
+        if (rankDiff !== 0) return rankDiff;
+        if (firstState === "upcoming") {
+          const firstStart = first.registrationStartDate ?? first.deadlineDate;
+          const secondStart =
+            second.registrationStartDate ?? second.deadlineDate;
+          const startDiff = firstStart.localeCompare(secondStart);
+          if (startDiff !== 0) return startDiff;
+        }
+        return first.deadlineDate.localeCompare(second.deadlineDate);
+      });
+  }, [
+    category,
+    demoMode,
+    educationLevel,
+    mode,
+    modeScholarships,
+    search,
+    statusFilter,
+  ]);
 
   const copy =
     demoMode && mode === "catalog"
@@ -177,7 +249,18 @@ export function ScholarshipList({
         }
       : PAGE_COPY[mode];
   const isFiltering =
-    search.trim().length > 0 || category.length > 0 || educationLevel.length > 0;
+    search.trim().length > 0 ||
+    category.length > 0 ||
+    educationLevel.length > 0 ||
+    statusFilter.length > 0;
+  const catalogCountLabel = demoMode
+    ? `${visibleScholarships.length} contoh program`
+    : statusFilter === "active"
+      ? `${visibleScholarships.length} beasiswa sedang dibuka`
+      : statusFilter === "upcoming"
+        ? `${visibleScholarships.length} beasiswa segera dibuka`
+        : `${visibleScholarships.length} beasiswa tersedia`;
+
   const results = isLoading ? (
     <p role="status">Memuat beasiswa...</p>
   ) : error && scholarships.length === 0 ? null : visibleScholarships.length ===
@@ -265,7 +348,7 @@ export function ScholarshipList({
           <Link href="/deadline/">Lihat tenggat dari favorit</Link>
         </nav>
       )}
-      {mode === "catalog" && scholarships.length > 0 && (
+      {mode === "catalog" && modeScholarships.length > 0 && (
         <div className="scholarship-search">
           <label htmlFor="scholarship-search-input">
             Cari berdasarkan nama, penyelenggara, manfaat, atau syarat
@@ -312,12 +395,27 @@ export function ScholarshipList({
       )}
       {mode === "catalog" ? (
         <div
-          className={`scholarship-catalog-layout${scholarships.length === 0 ? " is-empty" : ""}`}
+          className={`scholarship-catalog-layout${modeScholarships.length === 0 ? " is-empty" : ""}`}
         >
-          {scholarships.length > 0 && (
+          {modeScholarships.length > 0 && (
             <aside className="scholarship-filter-panel">
               <h2>Filter beasiswa</h2>
               <p>Sesuaikan pencarianmu</p>
+              {!demoMode && (
+                <label className="form-field">
+                  <span>Status pendaftaran</span>
+                  <select
+                    onChange={(event) =>
+                      setStatusFilter(event.target.value as CatalogStatusFilter)
+                    }
+                    value={statusFilter}
+                  >
+                    <option value="">Semua status</option>
+                    <option value="active">Sedang dibuka</option>
+                    <option value="upcoming">Segera dibuka</option>
+                  </select>
+                </label>
+              )}
               <label className="form-field">
                 <span>Kategori</span>
                 <select
@@ -346,13 +444,14 @@ export function ScholarshipList({
                   ))}
                 </select>
               </label>
-              {(search || category || educationLevel) && (
+              {isFiltering && (
                 <button
                   className="button button-secondary button-full"
                   onClick={() => {
                     setSearch("");
                     setCategory("");
                     setEducationLevel("");
+                    setStatusFilter("");
                   }}
                   type="button"
                 >
@@ -363,15 +462,11 @@ export function ScholarshipList({
           )}
           <section className="scholarship-results" aria-label="Hasil beasiswa">
             <div className="scholarship-results-heading">
-              <p aria-live="polite">
-                {demoMode
-                  ? `${visibleScholarships.length} contoh program`
-                  : `${visibleScholarships.length} beasiswa sedang dibuka`}
-              </p>
+              <p aria-live="polite">{catalogCountLabel}</p>
               <span>
                 {demoMode
                   ? "Tenggat hanya untuk simulasi"
-                  : "Diurutkan berdasarkan tenggat"}
+                  : "Diurutkan berdasarkan jadwal terdekat"}
               </span>
             </div>
             {results}
@@ -397,11 +492,19 @@ function ScholarshipCard({
   onToggleFavorite: () => void;
   demoMode: boolean;
 }) {
+  const now = new Date();
   const state = deadlineState(
     scholarship.deadlineDate,
-    new Date(),
+    now,
     scholarship.registrationStartDate,
   );
+  const countdown = demoMode
+    ? null
+    : formatDeadlineCountdown(
+        scholarship.deadlineDate,
+        now,
+        scholarship.registrationStartDate,
+      );
   const benefits = formatBenefit(scholarship.benefit);
 
   return (
@@ -411,8 +514,17 @@ function ScholarshipCard({
           <span>{scholarship.category}</span>
           <span>{scholarship.educationLevels.join(" / ")}</span>
         </div>
-        <h2>{scholarship.title}</h2>
-        <p className="scholarship-organizer">{scholarship.organizerName}</p>
+        <div className="scholarship-card-header">
+          <ScholarshipLogo
+            logoUrl={scholarship.logoUrl}
+            organizerName={scholarship.organizerName}
+            size="card"
+          />
+          <div>
+            <h2>{scholarship.title}</h2>
+            <p className="scholarship-organizer">{scholarship.organizerName}</p>
+          </div>
+        </div>
         <p>{scholarship.description}</p>
         <p>
           <strong>Manfaat:</strong> {benefits.join(" · ")}
@@ -445,12 +557,15 @@ function ScholarshipCard({
             <>Tenggat {formatScholarshipDate(scholarship.deadlineDate)}</>
           )}
         </p>
+        {countdown && (
+          <p className="scholarship-card-countdown">{countdown}</p>
+        )}
         <Link
           className="button button-secondary"
           href={
             demoMode
               ? `/demo/detail/?id=${encodeURIComponent(scholarship.id)}`
-              : `/beasiswa/detail?id=${encodeURIComponent(scholarship.id)}`
+              : `/beasiswa/detail/?id=${encodeURIComponent(scholarship.id)}`
           }
         >
           {demoMode ? "Lihat contoh detail" : "Lihat detail →"}

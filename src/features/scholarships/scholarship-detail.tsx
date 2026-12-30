@@ -1,15 +1,29 @@
 "use client";
 
+import { onAuthStateChanged } from "firebase/auth";
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+} from "firebase/firestore";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { StudentShell } from "@/features/auth/student-app";
-import { getFirebaseErrorMessage } from "@/lib/firebase/client";
+import {
+  getFirebaseAuth,
+  getFirebaseErrorMessage,
+  getFirebaseFirestore,
+} from "@/lib/firebase/client";
 import { loadPublishedScholarship } from "@/features/scholarships/data";
 import { getDemoScholarship } from "@/features/scholarships/demo-data";
 import { DemoShell } from "@/features/scholarships/demo-shell";
+import { ScholarshipLogo } from "@/features/scholarships/scholarship-logo";
 import {
   deadlineState,
   formatBenefit,
+  formatDeadlineCountdown,
   formatScholarshipDate,
   type Scholarship,
 } from "@/features/scholarships/types";
@@ -19,31 +33,62 @@ export function ScholarshipDetailPage({
 }: {
   demoMode?: boolean;
 }) {
+  const [userId, setUserId] = useState("");
   const [scholarship, setScholarship] = useState<Scholarship | null>(null);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [isTogglingFavorite, setIsTogglingFavorite] = useState(false);
+  const [favoriteError, setFavoriteError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
 
-    async function load() {
-      const scholarshipId = new URLSearchParams(window.location.search).get("id");
+    async function loadRecord(uid?: string) {
+      const scholarshipId = new URLSearchParams(window.location.search).get(
+        "id",
+      );
       if (!scholarshipId) {
-        setError("ID beasiswa tidak tersedia.");
-        setIsLoading(false);
+        if (isMounted) {
+          setError("ID beasiswa tidak tersedia.");
+          setIsLoading(false);
+        }
         return;
       }
 
       try {
-        const record = demoMode
-          ? getDemoScholarship(scholarshipId)
-          : await loadPublishedScholarship(scholarshipId);
+        if (demoMode) {
+          const record = getDemoScholarship(scholarshipId);
+          if (!isMounted) return;
+          if (!record) {
+            setError("Beasiswa tidak ditemukan atau belum dapat ditampilkan.");
+            return;
+          }
+          setScholarship(record);
+          return;
+        }
+
+        const [record, favoriteSnapshot] = await Promise.all([
+          loadPublishedScholarship(scholarshipId),
+          uid
+            ? getDoc(
+                doc(
+                  getFirebaseFirestore(),
+                  "users",
+                  uid,
+                  "favorites",
+                  scholarshipId,
+                ),
+              )
+            : Promise.resolve(null),
+        ]);
         if (!isMounted) return;
         if (!record) {
           setError("Beasiswa tidak ditemukan atau belum dapat ditampilkan.");
           return;
         }
         setScholarship(record);
+        setIsFavorite(Boolean(favoriteSnapshot?.exists()));
       } catch (loadError) {
         if (isMounted) setError(getFirebaseErrorMessage(loadError));
       } finally {
@@ -51,19 +96,79 @@ export function ScholarshipDetailPage({
       }
     }
 
-    void load();
+    if (demoMode) {
+      void loadRecord();
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    const unsubscribe = onAuthStateChanged(getFirebaseAuth(), (user) => {
+      if (!user) {
+        if (isMounted) {
+          setError(
+            "Sesi akun tidak ditemukan. Masuk kembali untuk melanjutkan.",
+          );
+          setIsLoading(false);
+        }
+        return;
+      }
+      setUserId(user.uid);
+      void loadRecord(user.uid);
+    });
+
     return () => {
       isMounted = false;
+      unsubscribe();
     };
   }, [demoMode]);
 
+  async function toggleFavorite() {
+    if (!userId || !scholarship) return;
+
+    setFavoriteError("");
+    setIsTogglingFavorite(true);
+    const favoriteRef = doc(
+      getFirebaseFirestore(),
+      "users",
+      userId,
+      "favorites",
+      scholarship.id,
+    );
+    try {
+      if (isFavorite) {
+        await deleteDoc(favoriteRef);
+        setIsFavorite(false);
+      } else {
+        await setDoc(favoriteRef, {
+          scholarshipId: scholarship.id,
+          createdAt: serverTimestamp(),
+        });
+        setIsFavorite(true);
+      }
+    } catch (toggleError) {
+      setFavoriteError(getFirebaseErrorMessage(toggleError));
+    } finally {
+      setIsTogglingFavorite(false);
+    }
+  }
+
+  const now = new Date();
   const state = scholarship
     ? deadlineState(
         scholarship.deadlineDate,
-        new Date(),
+        now,
         scholarship.registrationStartDate,
       )
     : undefined;
+  const countdown =
+    scholarship && !demoMode
+      ? formatDeadlineCountdown(
+          scholarship.deadlineDate,
+          now,
+          scholarship.registrationStartDate,
+        )
+      : null;
 
   const content = (
     <>
@@ -87,13 +192,20 @@ export function ScholarshipDetailPage({
             ← {demoMode ? "Kembali ke demo" : "Kembali ke katalog"}
           </Link>
           <header className="scholarship-detail-header">
-            <div>
-              <p className="eyebrow">{scholarship.category}</p>
-              <h1>{scholarship.title}</h1>
-              <p className="scholarship-organizer">
-                {scholarship.organizerName} ·{" "}
-                {scholarship.educationLevels.join(" / ")}
-              </p>
+            <div className="scholarship-detail-identity">
+              <ScholarshipLogo
+                logoUrl={scholarship.logoUrl}
+                organizerName={scholarship.organizerName}
+                size="detail"
+              />
+              <div>
+                <p className="eyebrow">{scholarship.category}</p>
+                <h1>{scholarship.title}</h1>
+                <p className="scholarship-organizer">
+                  {scholarship.organizerName} ·{" "}
+                  {scholarship.educationLevels.join(" / ")}
+                </p>
+              </div>
             </div>
             <span
               className={`scholarship-deadline-badge${demoMode ? " is-demo" : state === "ended" ? " is-ended" : state === "upcoming" ? " is-upcoming" : ""}`}
@@ -127,7 +239,9 @@ export function ScholarshipDetailPage({
                     ))}
                   </ol>
                 ) : (
-                  <p>Persyaratan belum tersedia. Periksa sumber resmi di bawah.</p>
+                  <p>
+                    Persyaratan belum tersedia. Periksa sumber resmi di bawah.
+                  </p>
                 )}
                 <p className="scholarship-privacy-note">
                   {demoMode
@@ -142,6 +256,9 @@ export function ScholarshipDetailPage({
                   {demoMode ? "TENGGAT SIMULASI" : "BATAS PENDAFTARAN"}
                 </p>
                 <h2>{formatScholarshipDate(scholarship.deadlineDate)}</h2>
+                {countdown && (
+                  <p className="scholarship-card-countdown">{countdown}</p>
+                )}
                 <p>
                   {demoMode
                     ? "Tanggal ini hanya contoh dan bukan jadwal pendaftaran."
@@ -150,20 +267,41 @@ export function ScholarshipDetailPage({
                       : state === "upcoming" &&
                           scholarship.registrationStartDate
                         ? `Pendaftaran mulai ${formatScholarshipDate(scholarship.registrationStartDate)}. Checklist bisa disiapkan lebih dulu.`
-                      : "Periksa kembali waktu dan syarat di situs resmi."}
+                        : "Periksa kembali waktu dan syarat di situs resmi."}
                 </p>
                 {demoMode ? (
-                  <Link className="button button-primary button-full" href="/demo/">
+                  <Link
+                    className="button button-primary button-full"
+                    href="/demo/"
+                  >
                     Lihat katalog demo
                   </Link>
                 ) : (
                   <>
                     <Link
                       className="button button-primary button-full"
-                      href={`/beasiswa/checklist?id=${encodeURIComponent(scholarship.id)}`}
+                      href={`/beasiswa/checklist/?id=${encodeURIComponent(scholarship.id)}`}
                     >
                       Buka checklist
                     </Link>
+                    <button
+                      aria-pressed={isFavorite}
+                      className="button button-secondary button-full"
+                      disabled={isTogglingFavorite}
+                      onClick={() => void toggleFavorite()}
+                      type="button"
+                    >
+                      {isTogglingFavorite
+                        ? "Menyimpan..."
+                        : isFavorite
+                          ? "Hapus dari favorit"
+                          : "Simpan ke favorit"}
+                    </button>
+                    {favoriteError && (
+                      <p className="form-feedback form-feedback-error" role="alert">
+                        {favoriteError}
+                      </p>
+                    )}
                     {state === "active" && scholarship.applicationUrl ? (
                       <a
                         className="button button-secondary button-full"
