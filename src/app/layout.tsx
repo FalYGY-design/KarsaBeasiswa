@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
-import { Inter, Oswald, Poppins, TASA_Orbiter } from "next/font/google";
+import {
+  IBM_Plex_Mono,
+  Instrument_Serif,
+  Inter,
+  Literata,
+  Oswald,
+  Poppins,
+  TASA_Orbiter,
+} from "next/font/google";
 import "./globals.css";
 
 const headingFont = Poppins({
@@ -28,6 +36,28 @@ const editorialHeadingFont = TASA_Orbiter({
   variable: "--font-tasa-orbiter",
 });
 
+const handbookFont = Literata({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-literata",
+});
+
+const transmissionSerifFont = Instrument_Serif({
+  subsets: ["latin"],
+  weight: ["400"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-instrument-serif",
+});
+
+const transmissionMonoFont = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["500"],
+  display: "swap",
+  variable: "--font-ibm-plex-mono",
+});
+
 export const metadata: Metadata = {
   title: {
     default: "Katalog beasiswa dan persiapan mahasiswa — KarsaBeasiswa",
@@ -49,7 +79,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${headingFont.variable} ${bodyFont.variable} ${displayWordmarkFont.variable} ${editorialHeadingFont.variable}`}
+      className={`${headingFont.variable} ${bodyFont.variable} ${displayWordmarkFont.variable} ${editorialHeadingFont.variable} ${handbookFont.variable} ${transmissionSerifFont.variable} ${transmissionMonoFont.variable}`}
       data-scroll-behavior="smooth"
     >
       <body>{children}</body>

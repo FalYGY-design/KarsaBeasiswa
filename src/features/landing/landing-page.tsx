@@ -5,6 +5,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import styles from "@/app/home.module.css";
+import { ScholarshipFolioSection } from "@/features/landing/scholarship-folio";
+import { ScholarshipTransmissionSection } from "@/features/landing/scholarship-transmission";
 import { DEMO_SCHOLARSHIPS } from "@/features/scholarships/demo-data";
 import {
   formatBenefit,
@@ -751,6 +753,12 @@ export function LandingPage() {
                 <div className={styles.navLine} aria-hidden="true" />
               </div>
               <div className={styles.navLinkWrapper}>
+                <a className={styles.navLink} href="#panduan">
+                  Panduan
+                </a>
+                <div className={styles.navLine} aria-hidden="true" />
+              </div>
+              <div className={styles.navLinkWrapper}>
                 <Link className={styles.navLink} href="/demo/">
                   Katalog Demo
                 </Link>
@@ -813,6 +821,13 @@ export function LandingPage() {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Cara Kerja
+              </a>
+              <a
+                className={styles.mobileNavLink}
+                href="#panduan"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Panduan
               </a>
               <Link
                 className={styles.mobileNavLink}
@@ -1312,6 +1327,10 @@ export function LandingPage() {
           </div>
         </section>
 
+        <ScholarshipFolioSection />
+
+        <ScholarshipTransmissionSection />
+
         <section
           aria-labelledby="closing-heading"
           className={styles.section}
@@ -1427,6 +1446,12 @@ export function LandingPage() {
                 <div className={styles.navLinkWrapper}>
                   <a className={styles.footerLink} href="#cara-kerja">
                     Cara Kerja
+                  </a>
+                  <div className={styles.navLine} aria-hidden="true" />
+                </div>
+                <div className={styles.navLinkWrapper}>
+                  <a className={styles.footerLink} href="#panduan">
+                    Panduan
                   </a>
                   <div className={styles.navLine} aria-hidden="true" />
                 </div>

@@ -465,6 +465,7 @@
 /* Shared Section Rhythm */
 .section {
   position: relative;
+  scroll-margin-top: 76px;
 }
 
 .line {
@@ -1751,11 +1752,25 @@
   }
 
   .servicesShell {
-    padding: 20px;
+    padding: 16px;
   }
 
   .servicesStageCol {
-    padding: 16px;
+    padding: 12px;
+  }
+
+  .stageCard {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .stageTopbar {
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .stageDotGroup {
+    display: none;
   }
 
   .serviceButtonTitle {
